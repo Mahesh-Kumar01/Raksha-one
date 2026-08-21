@@ -1,26 +1,52 @@
 import { useMemo, useState } from 'react'
 import RiskBadge from '../components/RiskBadge'
+import {
+  ALERT_STATUSES,
+  updateAlertStatus,
+  getHistory,
+  clearHistory,
+} from '../services/storage'
 import { CATEGORIES } from '../services/riskEngine'
-import { clearHistory, getHistory } from '../services/storage'
 import { formatDateTime } from '../utils/format'
 
 const LEVELS = ['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
 
-function getLevelCount(history, level) {
-  return history.filter(
-    (item) => item.riskLevel === level
-  ).length
+const STATUS_LABELS = {
+  NEW: 'New',
+  ACKNOWLEDGED: 'Acknowledged',
+  IN_PROGRESS: 'In Progress',
+  RESOLVED: 'Resolved',
 }
 
-function getAverageScore(items) {
-  if (!items.length) return 0
+function statusTone(status) {
+  return String(status || 'NEW')
+    .toLowerCase()
+    .replaceAll('_', '-')
+}
 
-  return Math.round(
-    items.reduce(
-      (sum, item) => sum + Number(item.riskScore || 0),
-      0
-    ) / items.length
-  )
+function getNextAction(status) {
+  switch (status) {
+    case 'NEW':
+      return {
+        label: 'Acknowledge',
+        next: 'ACKNOWLEDGED',
+      }
+
+    case 'ACKNOWLEDGED':
+      return {
+        label: 'Start Response',
+        next: 'IN_PROGRESS',
+      }
+
+    case 'IN_PROGRESS':
+      return {
+        label: 'Resolve',
+        next: 'RESOLVED',
+      }
+
+    default:
+      return null
+  }
 }
 
 export default function Alerts({
@@ -28,19 +54,49 @@ export default function Alerts({
   onRefresh,
   onLoadDemo,
 }) {
-  const history = getHistory()
+  const [historyVersion, setHistoryVersion] = useState(0)
+
+  const history = useMemo(
+    () => getHistory(),
+    [historyVersion]
+  )
 
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('ALL')
   const [level, setLevel] = useState('ALL')
+  const [status, setStatus] = useState('ALL')
 
   const stats = useMemo(() => {
     return {
       total: history.length,
-      critical: getLevelCount(history, 'CRITICAL'),
-      high: getLevelCount(history, 'HIGH'),
-      medium: getLevelCount(history, 'MEDIUM'),
-      low: getLevelCount(history, 'LOW'),
+
+      critical: history.filter(
+        (item) => item.riskLevel === 'CRITICAL'
+      ).length,
+
+      high: history.filter(
+        (item) => item.riskLevel === 'HIGH'
+      ).length,
+
+      newAlerts: history.filter(
+        (item) =>
+          (item.alertStatus || 'NEW') === 'NEW'
+      ).length,
+
+      acknowledged: history.filter(
+        (item) =>
+          item.alertStatus === 'ACKNOWLEDGED'
+      ).length,
+
+      inProgress: history.filter(
+        (item) =>
+          item.alertStatus === 'IN_PROGRESS'
+      ).length,
+
+      resolved: history.filter(
+        (item) =>
+          item.alertStatus === 'RESOLVED'
+      ).length,
     }
   }, [history])
 
@@ -71,7 +127,9 @@ export default function Alerts({
       const signals = Array.isArray(
         item.matchedSignals
       )
-        ? item.matchedSignals.join(' ').toLowerCase()
+        ? item.matchedSignals
+            .join(' ')
+            .toLowerCase()
         : ''
 
       const matchesQuery =
@@ -91,28 +149,60 @@ export default function Alerts({
         level === 'ALL' ||
         item.riskLevel === level
 
+      const itemStatus =
+        item.alertStatus || 'NEW'
+
+      const matchesStatus =
+        status === 'ALL' ||
+        itemStatus === status
+
       return (
         matchesQuery &&
         matchesCategory &&
-        matchesLevel
+        matchesLevel &&
+        matchesStatus
       )
     })
-  }, [history, query, category, level])
-
-  const averageScore = useMemo(
-    () => getAverageScore(filtered),
-    [filtered]
-  )
-
-  const hasActiveFilters =
-    query.trim() ||
-    category !== 'ALL' ||
-    level !== 'ALL'
+  }, [
+    history,
+    query,
+    category,
+    level,
+    status,
+  ])
 
   function resetFilters() {
     setQuery('')
     setCategory('ALL')
     setLevel('ALL')
+    setStatus('ALL')
+  }
+
+  function refreshAlerts() {
+    setHistoryVersion(
+      (value) => value + 1
+    )
+
+    onRefresh?.()
+  }
+
+  function handleStatusChange(
+    alertId,
+    nextStatus
+  ) {
+    try {
+      updateAlertStatus(
+        alertId,
+        nextStatus
+      )
+
+      refreshAlerts()
+    } catch (error) {
+      window.alert(
+        error?.message ||
+          'Could not update alert status.'
+      )
+    }
   }
 
   function handleClear() {
@@ -126,7 +216,7 @@ export default function Alerts({
 
     try {
       clearHistory()
-      onRefresh()
+      refreshAlerts()
     } catch (error) {
       window.alert(
         error?.message ||
@@ -135,27 +225,28 @@ export default function Alerts({
     }
   }
 
+  const hasActiveFilters =
+    Boolean(query.trim()) ||
+    category !== 'ALL' ||
+    level !== 'ALL' ||
+    status !== 'ALL'
+
   return (
     <div className="page alerts-page">
 
-      {/* =====================================================
-          HEADER
-      ===================================================== */}
+      {/* HEADER */}
 
       <header className="page-head alerts-header">
-
         <div>
           <p className="eyebrow">
             Safety operations
           </p>
 
-          <h1>
-            Alert Center
-          </h1>
+          <h1>Alert Center</h1>
 
           <p>
-            Search, filter, and review risk assessments
-            captured by Raksha One.
+            Search, prioritize, and manage incident
+            response status from one place.
           </p>
         </div>
 
@@ -172,7 +263,9 @@ export default function Alerts({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => onNavigate('analyze')}
+            onClick={() =>
+              onNavigate('analyze')
+            }
           >
             New Analysis
           </button>
@@ -181,24 +274,21 @@ export default function Alerts({
             type="button"
             className="btn btn-danger"
             onClick={handleClear}
-            disabled={history.length === 0}
+            disabled={!history.length}
           >
             Clear History
           </button>
 
         </div>
-
       </header>
 
-      {/* =====================================================
-          SUMMARY
-      ===================================================== */}
+      {/* SUMMARY */}
 
       {history.length > 0 ? (
         <section className="alert-summary-grid">
 
           <article className="alert-summary-card">
-            <span>Total alerts</span>
+            <span>Total Alerts</span>
             <strong>{stats.total}</strong>
             <small>
               Stored on this device
@@ -214,7 +304,7 @@ export default function Alerts({
           </article>
 
           <article className="alert-summary-card tone-high">
-            <span>High risk</span>
+            <span>High Risk</span>
             <strong>{stats.high}</strong>
             <small>
               Elevated response
@@ -222,27 +312,61 @@ export default function Alerts({
           </article>
 
           <article className="alert-summary-card">
-            <span>Filtered average</span>
-            <strong>{averageScore}</strong>
+            <span>Unresolved</span>
+            <strong>
+              {stats.total - stats.resolved}
+            </strong>
             <small>
-              Current result set
+              Require response tracking
             </small>
           </article>
 
         </section>
       ) : null}
 
-      {/* =====================================================
-          FILTERS
-      ===================================================== */}
+      {/* WORKFLOW STATUS */}
+
+      {history.length > 0 ? (
+        <section className="alert-workflow-strip">
+
+          <div>
+            <span className="workflow-dot new" />
+            <strong>{stats.newAlerts}</strong>
+            <small>New</small>
+          </div>
+
+          <div>
+            <span className="workflow-dot acknowledged" />
+            <strong>
+              {stats.acknowledged}
+            </strong>
+            <small>Acknowledged</small>
+          </div>
+
+          <div>
+            <span className="workflow-dot progress" />
+            <strong>
+              {stats.inProgress}
+            </strong>
+            <small>In Progress</small>
+          </div>
+
+          <div>
+            <span className="workflow-dot resolved" />
+            <strong>{stats.resolved}</strong>
+            <small>Resolved</small>
+          </div>
+
+        </section>
+      ) : null}
+
+      {/* FILTERS */}
 
       {history.length > 0 ? (
         <section className="filters alert-filters card">
 
           <label>
-            <span>
-              Search alerts
-            </span>
+            <span>Search alerts</span>
 
             <input
               value={query}
@@ -254,9 +378,7 @@ export default function Alerts({
           </label>
 
           <label>
-            <span>
-              Category
-            </span>
+            <span>Category</span>
 
             <select
               value={category}
@@ -280,9 +402,7 @@ export default function Alerts({
           </label>
 
           <label>
-            <span>
-              Risk level
-            </span>
+            <span>Risk Level</span>
 
             <select
               value={level}
@@ -303,22 +423,46 @@ export default function Alerts({
             </select>
           </label>
 
+          <label>
+            <span>Response Status</span>
+
+            <select
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value)
+              }
+            >
+              <option value="ALL">
+                All statuses
+              </option>
+
+              {ALERT_STATUSES.map(
+                (item) => (
+                  <option
+                    key={item}
+                    value={item}
+                  >
+                    {STATUS_LABELS[item]}
+                  </option>
+                )
+              )}
+            </select>
+          </label>
+
           {hasActiveFilters ? (
             <button
               type="button"
               className="btn btn-ghost filter-reset"
               onClick={resetFilters}
             >
-              Reset filters
+              Reset Filters
             </button>
           ) : null}
 
         </section>
       ) : null}
 
-      {/* =====================================================
-          EMPTY STATE
-      ===================================================== */}
+      {/* EMPTY STATE */}
 
       {history.length === 0 ? (
         <div className="empty-state alert-empty">
@@ -328,12 +472,10 @@ export default function Alerts({
           </span>
 
           <p className="eyebrow">
-            Alert register
+            Alert Register
           </p>
 
-          <h2>
-            No alerts stored
-          </h2>
+          <h2>No alerts stored</h2>
 
           <p>
             Create your first analysis or load demo
@@ -345,7 +487,9 @@ export default function Alerts({
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => onNavigate('analyze')}
+              onClick={() =>
+                onNavigate('analyze')
+              }
             >
               Create First Analysis
             </button>
@@ -363,10 +507,6 @@ export default function Alerts({
         </div>
       ) : filtered.length === 0 ? (
 
-        /* ===================================================
-           NO RESULTS
-           =================================================== */
-
         <div className="empty-state alert-empty">
 
           <span className="empty-icon">
@@ -374,7 +514,7 @@ export default function Alerts({
           </span>
 
           <p className="eyebrow">
-            Search results
+            Search Results
           </p>
 
           <h2>
@@ -382,8 +522,8 @@ export default function Alerts({
           </h2>
 
           <p>
-            No stored alert matches the current search
-            and filters.
+            No stored alert matches the current
+            search and filters.
           </p>
 
           <button
@@ -398,9 +538,7 @@ export default function Alerts({
 
       ) : (
 
-        /* ===================================================
-           ALERT LIST
-           =================================================== */
+        /* ALERT LIST */
 
         <section className="alerts-results">
 
@@ -408,11 +546,11 @@ export default function Alerts({
 
             <div>
               <p className="eyebrow">
-                Alert register
+                Alert Register
               </p>
 
               <h2>
-                {filtered.length} alert
+                {filtered.length} Alert
                 {filtered.length === 1
                   ? ''
                   : 's'}
@@ -429,6 +567,14 @@ export default function Alerts({
 
             {filtered.map(
               (item, index) => {
+
+                const itemStatus =
+                  item.alertStatus || 'NEW'
+
+                const nextAction =
+                  getNextAction(
+                    itemStatus
+                  )
 
                 const signals =
                   Array.isArray(
@@ -456,7 +602,7 @@ export default function Alerts({
                     }
                   >
 
-                    {/* Alert Header */}
+                    {/* ALERT HEADER */}
 
                     <div className="alert-item-head">
 
@@ -474,6 +620,22 @@ export default function Alerts({
                             }
                           />
 
+                          <span
+                            className={`alert-status status-${statusTone(
+                              itemStatus
+                            )}`}
+                          >
+                            <span
+                              className="alert-status-dot"
+                            />
+
+                            {
+                              STATUS_LABELS[
+                                itemStatus
+                              ]
+                            }
+                          </span>
+
                         </div>
 
                         <p className="muted">
@@ -487,7 +649,7 @@ export default function Alerts({
                       <div className="alert-score-area">
 
                         <span>
-                          Risk score
+                          Risk Score
                         </span>
 
                         <strong>
@@ -498,7 +660,7 @@ export default function Alerts({
 
                     </div>
 
-                    {/* Metadata */}
+                    {/* METADATA */}
 
                     <div className="alert-meta-grid">
 
@@ -536,7 +698,7 @@ export default function Alerts({
 
                     </div>
 
-                    {/* Warning */}
+                    {/* WARNING */}
 
                     {item.warningMessage ? (
                       <div className="alert-warning">
@@ -563,19 +725,22 @@ export default function Alerts({
                       </div>
                     ) : null}
 
-                    {/* Signals */}
+                    {/* SIGNALS */}
 
                     {signals.length > 0 ? (
                       <div className="alert-detail-section">
 
                         <p className="eyebrow">
-                          Detected signals
+                          Detected Signals
                         </p>
 
                         <div className="alert-signal-list">
 
                           {signals.map(
-                            (signal, signalIndex) => (
+                            (
+                              signal,
+                              signalIndex
+                            ) => (
                               <span
                                 className="signal-chip"
                                 key={`${signalIndex}-${signal}`}
@@ -590,13 +755,13 @@ export default function Alerts({
                       </div>
                     ) : null}
 
-                    {/* Actions */}
+                    {/* RECOMMENDED ACTIONS */}
 
                     {actions.length > 0 ? (
                       <div className="alert-detail-section">
 
                         <p className="eyebrow">
-                          Recommended actions
+                          Recommended Actions
                         </p>
 
                         <ol className="alert-action-list">
@@ -631,6 +796,74 @@ export default function Alerts({
 
                       </div>
                     ) : null}
+
+                    {/* RESPONSE WORKFLOW */}
+
+                    <div className="alert-response">
+
+                      <div className="alert-response-info">
+
+                        <p className="eyebrow">
+                          Response Workflow
+                        </p>
+
+                        <strong>
+                          {
+                            STATUS_LABELS[
+                              itemStatus
+                            ]
+                          }
+                        </strong>
+
+                        <small>
+                          {itemStatus === 'NEW'
+                            ? 'Waiting for acknowledgement'
+                            : itemStatus ===
+                                'ACKNOWLEDGED'
+                              ? 'Alert has been reviewed'
+                              : itemStatus ===
+                                  'IN_PROGRESS'
+                                ? 'Response team is working'
+                                : 'Incident marked resolved'}
+                        </small>
+
+                      </div>
+
+                      <div className="alert-response-actions">
+
+                        {nextAction ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() =>
+                              handleStatusChange(
+                                item.id,
+                                nextAction.next
+                              )
+                            }
+                          >
+                            {nextAction.label}
+                          </button>
+                        ) : null}
+
+                        {itemStatus !== 'NEW' ? (
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() =>
+                              handleStatusChange(
+                                item.id,
+                                'NEW'
+                              )
+                            }
+                          >
+                            Reopen
+                          </button>
+                        ) : null}
+
+                      </div>
+
+                    </div>
 
                   </li>
                 )
