@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import StatCard from '../components/StatCard'
 import RiskBadge from '../components/RiskBadge'
+import RiskAnalytics from '../components/RiskAnalytics'
 import { getHistory, getDashboardStats } from '../services/storage'
 import { formatDateTime } from '../utils/format'
 
@@ -51,19 +52,33 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
     }
   }, [refreshKey])
 
-  const { history, stats, averageScore, averageConfidence, status } = data
+  const {
+    history,
+    stats,
+    averageScore,
+    averageConfidence,
+    status,
+  } = data
 
   const maxBar = Math.max(
-    ...RISK_LEVELS.map((level) => stats.distribution[level] || 0),
+    ...RISK_LEVELS.map(
+      (level) => stats.distribution[level] || 0
+    ),
     1
   )
 
   const percentage = (count) =>
-    stats.total ? Math.round((count / stats.total) * 100) : 0
+    stats.total
+      ? Math.round((count / stats.total) * 100)
+      : 0
 
   function refreshDashboard() {
     setRefreshKey((value) => value + 1)
   }
+
+  /* =========================================================
+     EMPTY DASHBOARD
+     ========================================================= */
 
   if (stats.total === 0) {
     return (
@@ -71,10 +86,12 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
         <header className="page-head dashboard-header">
           <div>
             <p className="eyebrow">Safety command center</p>
+
             <h1>Dashboard</h1>
+
             <p>
-              Monitor risk assessments, identify emerging patterns, and
-              review recent safety activity.
+              Monitor risk assessments, identify emerging
+              patterns, and review recent safety activity.
             </p>
           </div>
 
@@ -98,17 +115,24 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
         </header>
 
         <section className="dashboard-empty card">
-          <div className="dashboard-empty-icon" aria-hidden="true">
+          <div
+            className="dashboard-empty-icon"
+            aria-hidden="true"
+          >
             ◎
           </div>
 
-          <p className="eyebrow">No activity yet</p>
+          <p className="eyebrow">
+            No activity yet
+          </p>
 
-          <h2>Your safety dashboard is ready.</h2>
+          <h2>
+            Your safety dashboard is ready.
+          </h2>
 
           <p>
-            Create your first risk assessment to start building your safety
-            history and analytics.
+            Create your first risk assessment to start
+            building your safety history and analytics.
           </p>
 
           <div className="hero-actions">
@@ -133,8 +157,13 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
     )
   }
 
+  /* =========================================================
+     MAIN DASHBOARD
+     ========================================================= */
+
   return (
     <div className="page dashboard-page">
+
       {/* =====================================================
           HEADER
       ===================================================== */}
@@ -142,10 +171,20 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
       <header className="page-head dashboard-header">
         <div>
           <div className="dashboard-title-row">
-            <p className="eyebrow">Safety command center</p>
+            <p className="eyebrow">
+              Safety command center
+            </p>
 
-            <span className={`system-status status-${status.toLowerCase().replaceAll(' ', '-')}`}>
-              <span className="status-dot" aria-hidden="true" />
+            <span
+              className={`system-status status-${status
+                .toLowerCase()
+                .replaceAll(' ', '-')}`}
+            >
+              <span
+                className="status-dot"
+                aria-hidden="true"
+              />
+
               {status}
             </span>
           </div>
@@ -153,8 +192,8 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
           <h1>Dashboard</h1>
 
           <p>
-            A live view of your stored risk assessments and recent safety
-            activity.
+            A live view of your stored risk assessments
+            and recent safety activity.
           </p>
         </div>
 
@@ -190,6 +229,7 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
       ===================================================== */}
 
       <section className="dashboard-kpis">
+
         <StatCard
           label="Total assessments"
           value={stats.total}
@@ -209,7 +249,13 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
           label="Average risk"
           value={averageScore}
           hint="Across all assessments"
-          tone={averageScore >= 60 ? 'high' : averageScore >= 30 ? 'medium' : 'low'}
+          tone={
+            averageScore >= 60
+              ? 'high'
+              : averageScore >= 30
+                ? 'medium'
+                : 'low'
+          }
           percent={averageScore}
         />
 
@@ -220,63 +266,111 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
           tone="neutral"
           percent={averageConfidence}
         />
+
       </section>
 
       {/* =====================================================
-          MAIN ANALYTICS
+          RISK DISTRIBUTION + RECENT ALERTS
       ===================================================== */}
 
       <section className="dashboard-grid">
+
+        {/* Risk Distribution */}
+
         <article className="card dashboard-panel">
+
           <div className="dashboard-panel-head">
+
             <div>
-              <p className="eyebrow">Risk intelligence</p>
-              <h2>Risk distribution</h2>
+              <p className="eyebrow">
+                Risk intelligence
+              </p>
+
+              <h2>
+                Risk distribution
+              </h2>
+
               <p className="muted">
-                Distribution of assessments by current risk level.
+                Distribution of assessments by current
+                risk level.
               </p>
             </div>
 
             <span className="panel-total">
               {stats.total} total
             </span>
+
           </div>
 
           <div className="distribution-list">
+
             {RISK_LEVELS.map((level) => {
-              const count = stats.distribution[level] || 0
-              const width = Math.round((count / maxBar) * 100)
-              const share = percentage(count)
+
+              const count =
+                stats.distribution[level] || 0
+
+              const width =
+                Math.round(
+                  (count / maxBar) * 100
+                )
+
+              const share =
+                percentage(count)
 
               return (
-                <div className="distribution-item" key={level}>
+                <div
+                  className="distribution-item"
+                  key={level}
+                >
+
                   <div className="distribution-meta">
-                    <span className={`dist-label ${level.toLowerCase()}`}>
+
+                    <span
+                      className={`dist-label ${level.toLowerCase()}`}
+                    >
                       {level}
                     </span>
 
                     <span>
                       {count} · {share}%
                     </span>
+
                   </div>
 
                   <div className="bar-track dashboard-bar">
+
                     <div
                       className={`bar-fill ${level.toLowerCase()}`}
-                      style={{ width: `${width}%` }}
+                      style={{
+                        width: `${width}%`,
+                      }}
                     />
+
                   </div>
+
                 </div>
               )
             })}
+
           </div>
+
         </article>
 
+        {/* Recent Alerts */}
+
         <article className="card dashboard-panel">
+
           <div className="dashboard-panel-head">
+
             <div>
-              <p className="eyebrow">Latest intelligence</p>
-              <h2>Recent alerts</h2>
+              <p className="eyebrow">
+                Latest intelligence
+              </p>
+
+              <h2>
+                Recent alerts
+              </h2>
+
               <p className="muted">
                 Your five most recent assessments.
               </p>
@@ -289,29 +383,50 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
             >
               View all
             </button>
+
           </div>
 
           <ul className="alert-mini dashboard-alerts">
-            {stats.latest.map((item, index) => (
-              <li
-                className={`alert-mini-card tone-${(
-                  item.riskLevel || 'LOW'
-                ).toLowerCase()}`}
-                key={item.id || `latest-${index}`}
-              >
-                <div className="alert-mini-content">
-                  <p>{item.title}</p>
 
-                  <small>
-                    {item.location} · Score {item.riskScore}
-                  </small>
-                </div>
+            {stats.latest.map(
+              (item, index) => (
 
-                <RiskBadge level={item.riskLevel} />
-              </li>
-            ))}
+                <li
+                  className={`alert-mini-card tone-${(
+                    item.riskLevel || 'LOW'
+                  ).toLowerCase()}`}
+                  key={
+                    item.id ||
+                    `latest-${index}`
+                  }
+                >
+
+                  <div className="alert-mini-content">
+
+                    <p>
+                      {item.title}
+                    </p>
+
+                    <small>
+                      {item.location} · Score{' '}
+                      {item.riskScore}
+                    </small>
+
+                  </div>
+
+                  <RiskBadge
+                    level={item.riskLevel}
+                  />
+
+                </li>
+
+              )
+            )}
+
           </ul>
+
         </article>
+
       </section>
 
       {/* =====================================================
@@ -319,10 +434,18 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
       ===================================================== */}
 
       <article className="card dashboard-panel activity-panel">
+
         <div className="dashboard-panel-head">
+
           <div>
-            <p className="eyebrow">Activity stream</p>
-            <h2>Recent assessments</h2>
+            <p className="eyebrow">
+              Activity stream
+            </p>
+
+            <h2>
+              Recent assessments
+            </h2>
+
             <p className="muted">
               Latest risk events stored by Raksha One.
             </p>
@@ -335,44 +458,99 @@ export default function Dashboard({ onNavigate, onLoadDemo }) {
           >
             Open alerts
           </button>
+
         </div>
 
         <div className="activity-table">
+
           <div className="activity-table-head">
-            <span>Situation</span>
-            <span>Category / Location</span>
-            <span>Score</span>
-            <span>Risk</span>
+
+            <span>
+              Situation
+            </span>
+
+            <span>
+              Category / Location
+            </span>
+
+            <span>
+              Score
+            </span>
+
+            <span>
+              Risk
+            </span>
+
           </div>
 
-          {history.slice(0, 8).map((item, index) => (
-            <div
-              className="activity-table-row"
-              key={item.id || `activity-${index}`}
-            >
-              <div>
-                <strong>{item.title}</strong>
-                <small>{formatDateTime(item.analyzedAt)}</small>
+          {history.slice(0, 8).map(
+            (item, index) => (
+
+              <div
+                className="activity-table-row"
+                key={
+                  item.id ||
+                  `activity-${index}`
+                }
+              >
+
+                <div>
+
+                  <strong>
+                    {item.title}
+                  </strong>
+
+                  <small>
+                    {formatDateTime(
+                      item.analyzedAt
+                    )}
+                  </small>
+
+                </div>
+
+                <div>
+
+                  <span>
+                    {item.category}
+                  </span>
+
+                  <small>
+                    {item.location}
+                  </small>
+
+                </div>
+
+                <div>
+
+                  <span className="score-chip">
+                    {item.riskScore}
+                  </span>
+
+                </div>
+
+                <div>
+
+                  <RiskBadge
+                    level={item.riskLevel}
+                  />
+
+                </div>
+
               </div>
 
-              <div>
-                <span>{item.category}</span>
-                <small>{item.location}</small>
-              </div>
+            )
+          )}
 
-              <div>
-                <span className="score-chip">
-                  {item.riskScore}
-                </span>
-              </div>
-
-              <div>
-                <RiskBadge level={item.riskLevel} />
-              </div>
-            </div>
-          ))}
         </div>
+
       </article>
+
+      {/* =====================================================
+          PHASE 3B — RISK ANALYTICS
+      ===================================================== */}
+
+      <RiskAnalytics history={history} />
+
     </div>
   )
 }

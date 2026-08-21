@@ -2730,3 +2730,123 @@ textarea:focus {
     min-height: 360px;
   }
 }
+/* =========================================================
+   ANALYTICS — PHASE 3B
+   ========================================================= */
+
+.analytics-section {
+  display: grid;
+  gap: 16px;
+}
+
+.analytics-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.analytics-heading h2 {
+  margin: 4px 0;
+  font-size: 22px;
+  letter-spacing: -0.035em;
+}
+
+.analytics-count {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.analytics-card {
+  min-width: 0;
+  padding: 20px;
+}
+
+.analytics-wide {
+  grid-column: span 2;
+}
+
+.analytics-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.analytics-card-head h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.chart-container {
+  position: relative;
+  height: 280px;
+}
+
+.chart-doughnut {
+  height: 300px;
+}
+
+.analytics-empty {
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.analytics-empty-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  border-radius: 16px;
+  background: rgba(45, 212, 191, 0.06);
+  color: var(--accent);
+  font-size: 25px;
+}
+
+.analytics-empty h2 {
+  margin: 4px 0 8px;
+}
+
+.analytics-empty > p:last-child {
+  max-width: 540px;
+  margin: 0 auto;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+@media (max-width: 800px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-wide {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .analytics-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .chart-container {
+    height: 240px;
+  }
+
+  .chart-doughnut {
+    height: 260px;
+  }
+}
