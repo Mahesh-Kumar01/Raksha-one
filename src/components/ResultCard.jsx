@@ -1,91 +1,268 @@
 import RiskBadge from './RiskBadge'
 import { formatDateTime, normalizeRiskLevel, riskTone } from '../utils/format'
 
+function clampPercentage(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return 0
+  return Math.min(100, Math.max(0, number))
+}
+
+function getRiskDescription(level) {
+  switch (level) {
+    case 'CRITICAL':
+      return 'Immediate attention recommended. Prioritize safety and escalation.'
+    case 'HIGH':
+      return 'Elevated risk detected. Prompt response and increased monitoring are recommended.'
+    case 'MEDIUM':
+      return 'Moderate risk detected. Stay alert and continue monitoring the situation.'
+    default:
+      return 'Lower risk detected. Continue normal monitoring and reassess if conditions change.'
+  }
+}
+
 export default function ResultCard({ result }) {
   if (!result) return null
 
   const level = normalizeRiskLevel(result.riskLevel)
   const tone = riskTone(level)
 
+  const score = clampPercentage(result.riskScore)
+  const confidence = clampPercentage(result.confidence)
+
+  const actions = Array.isArray(result.recommendedActions)
+    ? result.recommendedActions
+    : []
+
+  const signals = Array.isArray(result.matchedSignals)
+    ? result.matchedSignals
+    : []
+
   return (
-    <article className={`result-card tone-${tone}`}>
-      <div className="result-banner">
-        <div>
-          <p className="eyebrow">AI-inspired risk assessment</p>
-          <h2>{result.title}</h2>
-          <p className="muted">
-            {result.category} · {result.location}
-          </p>
-          <div className="result-inline-badge">
+    <article className={`result-card result-card-enhanced tone-${tone}`}>
+      {/* =====================================================
+          HEADER
+      ===================================================== */}
+
+      <div className="result-banner result-banner-enhanced">
+        <div className="result-heading">
+          <div className="result-heading-top">
+            <p className="eyebrow">AI risk assessment</p>
             <RiskBadge level={level} />
           </div>
+
+          <h2>{result.title}</h2>
+
+          <p className="muted result-context">
+            <span>{result.category}</span>
+            <span aria-hidden="true">·</span>
+            <span>{result.location}</span>
+          </p>
+
+          <p className="risk-summary">
+            {getRiskDescription(level)}
+          </p>
         </div>
-        <div className={`level-hero tone-${tone}`}>
+
+        <div
+          className={`level-hero level-hero-enhanced tone-${tone}`}
+          aria-label={`Risk level ${level}`}
+        >
           <span>Risk level</span>
           <strong>{level}</strong>
         </div>
       </div>
 
-      <div className="result-metrics">
-        <div className="metric-ring-wrap">
+      {/* =====================================================
+          CORE METRICS
+      ===================================================== */}
+
+      <div className="result-metrics result-metrics-enhanced">
+        <div className="metric-ring-wrap metric-primary">
           <div
-            className={`score-ring tone-${tone}`}
-            style={{ '--pct': String(result.riskScore ?? 0) }}
+            className={`score-ring score-ring-enhanced tone-${tone}`}
+            style={{ '--pct': String(score) }}
             role="img"
-            aria-label={`Risk score ${result.riskScore} out of 100`}
+            aria-label={`Risk score ${score} out of 100`}
           >
             <span>
-              <em>{result.riskScore}</em>
-              /100
+              <em>{score}</em>
+              <small>/100</small>
             </span>
           </div>
+
           <p>Risk score</p>
         </div>
-        <div>
-          <span>Confidence</span>
-          <strong>{result.confidence}%</strong>
-          <div className="meter-track">
-            <div className="meter-fill" style={{ width: `${result.confidence}%` }} />
+
+        <div className="metric-card">
+          <div className="metric-card-head">
+            <span>Confidence</span>
+            <strong>{confidence}%</strong>
           </div>
+
+          <div
+            className="meter-track meter-large"
+            role="progressbar"
+            aria-valuenow={confidence}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label={`Analysis confidence ${confidence}%`}
+          >
+            <div
+              className="meter-fill"
+              style={{ width: `${confidence}%` }}
+            />
+          </div>
+
+          <p className="metric-description">
+            Confidence in the current assessment.
+          </p>
         </div>
-        <div>
+
+        <div className="metric-card">
           <span>Category</span>
           <strong>{result.category}</strong>
+          <p className="metric-description">
+            Primary situation classification.
+          </p>
         </div>
-        <div>
+
+        <div className="metric-card">
           <span>Location</span>
           <strong>{result.location}</strong>
+          <p className="metric-description">
+            Reported affected area.
+          </p>
         </div>
       </div>
 
-      <div className="warning">
-        <p className="eyebrow">Warning</p>
-        <p>{result.warningMessage}</p>
-      </div>
+      {/* =====================================================
+          WARNING
+      ===================================================== */}
 
-      <div className="actions-block">
-        <h3>Recommended actions</h3>
-        <ol>
-          {(result.recommendedActions || []).map((action, index) => (
-            <li key={`${index}-${action}`}>
-              <span>{String(index + 1).padStart(2, '0')}</span>
-              {action}
-            </li>
-          ))}
-        </ol>
-      </div>
+      <section className="result-section warning-enhanced">
+        <div className="section-icon warning-icon" aria-hidden="true">
+          !
+        </div>
 
-      {Array.isArray(result.matchedSignals) && result.matchedSignals.length ? (
-        <div className="signal-row">
-          {result.matchedSignals.map((signal, index) => (
-            <span className="signal-chip" key={`${index}-${signal}`}>
-              {signal}
+        <div>
+          <p className="eyebrow">Warning</p>
+
+          <p className="warning-message">
+            {result.warningMessage ||
+              'No specific warning message was returned for this assessment.'}
+          </p>
+        </div>
+      </section>
+
+      {/* =====================================================
+          DETECTED SIGNALS
+      ===================================================== */}
+
+      {signals.length > 0 ? (
+        <section className="result-section signals-section">
+          <div className="result-section-heading">
+            <div>
+              <p className="eyebrow">Detected signals</p>
+              <h3>Risk indicators</h3>
+            </div>
+
+            <span className="section-count">
+              {signals.length} detected
             </span>
-          ))}
-        </div>
+          </div>
+
+          <div className="signal-grid">
+            {signals.map((signal, index) => (
+              <div className="signal-item" key={`${index}-${signal}`}>
+                <span className="signal-check" aria-hidden="true">
+                  ✓
+                </span>
+
+                <span>{signal}</span>
+              </div>
+            ))}
+          </div>
+        </section>
       ) : null}
 
-      <p className="meta">Analyzed {formatDateTime(result.analyzedAt)}</p>
+      {/* =====================================================
+          RECOMMENDED ACTIONS
+      ===================================================== */}
+
+      <section className="result-section actions-section-enhanced">
+        <div className="result-section-heading">
+          <div>
+            <p className="eyebrow">Recommended response</p>
+            <h3>Recommended actions</h3>
+          </div>
+
+          {actions.length > 0 ? (
+            <span className="section-count">
+              {actions.length} actions
+            </span>
+          ) : null}
+        </div>
+
+        {actions.length > 0 ? (
+          <ol className="actions-list-enhanced">
+            {actions.map((action, index) => (
+              <li key={`${index}-${action}`}>
+                <span className="action-number">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+
+                <div>
+                  <strong>Action {index + 1}</strong>
+                  <p>{action}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="muted">
+            No recommended actions were returned.
+          </p>
+        )}
+      </section>
+
+      {/* =====================================================
+          FUTURE AI / ML AREA
+      ===================================================== */}
+
+      <section className="future-ai-card">
+        <div className="future-ai-icon" aria-hidden="true">
+          AI
+        </div>
+
+        <div>
+          <p className="eyebrow">Intelligence layer</p>
+
+          <h3>Explainable AI is coming</h3>
+
+          <p>
+            The current assessment is powered by the connected risk engine.
+            The frontend is prepared to display future ML confidence,
+            contributing factors, and model insights when the ML service is
+            integrated.
+          </p>
+        </div>
+
+        <span className="future-badge">ML READY</span>
+      </section>
+
+      {/* =====================================================
+          FOOTER META
+      ===================================================== */}
+
+      <div className="result-meta-enhanced">
+        <span>
+          Analyzed {formatDateTime(result.analyzedAt)}
+        </span>
+
+        <span>
+          Decision-support output
+        </span>
+      </div>
     </article>
   )
 }
