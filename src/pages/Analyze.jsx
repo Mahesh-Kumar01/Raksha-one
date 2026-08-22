@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { analyzeIncident } from '../services/analysisService'
+import { analyzeOffline } from '../services/offlineEngine'
 import { saveAnalysis } from '../services/storage'
 
 const CATEGORIES = [
   'Disaster',
   'Health',
-  'Cyber',
+  'Cyber Threat',
   'Public Safety',
   'Agriculture',
   'Other',
@@ -81,45 +82,59 @@ export default function Analyze({ onComplete }) {
   }
 
   async function handleSubmit(event) {
-    event.preventDefault()
-    setSubmitError('')
+  event.preventDefault()
+  setSubmitError('')
 
-    if (!validate()) {
-      window.setTimeout(() => {
-        const first = document.querySelector(
-          'input.invalid, select.invalid, textarea.invalid'
-        )
-
-        first?.focus()
-      }, 0)
-
-      return
-    }
-
-    setLoading(true)
-
-    try {
-      const result = await analyzeIncident({
-        title: form.title.trim(),
-        category: form.category,
-        location: form.location.trim(),
-        description: form.description.trim(),
-        severity: form.severity,
-      })
-
-      saveAnalysis(result)
-      onComplete(result)
-      setForm(EMPTY)
-    } catch (error) {
-      setSubmitError(
-        error?.message ||
-          'Analysis failed. Please check the backend and try again.'
+  if (!validate()) {
+    window.setTimeout(() => {
+      const first = document.querySelector(
+        'input.invalid, select.invalid, textarea.invalid'
       )
-    } finally {
-      setLoading(false)
-    }
+
+      first?.focus()
+    }, 0)
+
+    return
   }
 
+  setLoading(true)
+
+  const input = {
+    title: form.title.trim(),
+    category: form.category,
+    location: form.location.trim(),
+    description: form.description.trim(),
+    severity: form.severity,
+  }
+
+  try {
+    let result
+
+    try {
+      // Primary path: backend + ML/rule engine
+      result = await analyzeIncident(input)
+    } catch (backendError) {
+      // Fallback path: browser-only offline engine
+      console.warn(
+        'Backend unavailable. Switching to offline analysis.',
+        backendError
+      )
+
+      result = analyzeOffline(input)
+    }
+
+    saveAnalysis(result)
+    onComplete(result)
+    setForm(EMPTY)
+  } catch (error) {
+    setSubmitError(
+      error?.message ||
+        'Analysis failed. Please try again.'
+    )
+  } finally {
+    setLoading(false)
+  }
+}
   function resetForm() {
     setForm(EMPTY)
     setErrors({})
