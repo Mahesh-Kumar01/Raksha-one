@@ -235,16 +235,48 @@ export default function ResultCard({ result }) {
         </div>
 
         <div>
-          <p className="eyebrow">Intelligence layer</p>
+         <p className="eyebrow">Intelligence layer</p>
 
-          <h3>Explainable AI is coming</h3>
+<h3>Hybrid AI Risk Intelligence</h3>
 
-          <p>
-            The current assessment is powered by the connected risk engine.
-            The frontend is prepared to display future ML confidence,
-            contributing factors, and model insights when the ML service is
-            integrated.
-          </p>
+<p>
+  Raksha One combines rule-based risk signals with a trained machine
+  learning model to produce an explainable safety assessment.
+</p>
+
+<div className="intelligence-status">
+  {result?.offline ? (
+    <>
+      <span>● Offline Mode</span>
+      <span>● Local Rule Engine</span>
+    </>
+  ) : (
+    <>
+      <span>● ML Model Connected</span>
+      <span>● Rule Engine Active</span>
+    </>
+  )}
+</div>
+<span className="future-badge">
+  {result?.offline ? 'OFFLINE ANALYSIS' : 'HYBRID AI'}
+</span>
+
+<div className="intelligence-grid">
+  <div>
+    <strong>Hybrid Analysis</strong>
+    <span>Rules + Machine Learning</span>
+  </div>
+
+  <div>
+    <strong>Explainable Risk</strong>
+    <span>Score + confidence + signals</span>
+  </div>
+
+  <div>
+    <strong>Decision Support</strong>
+    <span>Recommended response actions</span>
+  </div>
+</div>
         </div>
 
         <span className="future-badge">ML READY</span>
